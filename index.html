@@ -4162,7 +4162,7 @@ new MutationObserver(()=>{document.body.dataset.ep=page=='emp'?'1':'';if(page=='
 (function(){
 const pn=x=>{const t=String(x==null?'':x).replace(/,/g,'').trim();return /^-?\d+(\.\d+)?$/.test(t)?parseFloat(t):null};
 window.__fmtTot=x=>Number.isInteger(x[1])&&/أيام|يوم|عدد|مرات/.test(x[0])?String(x[1]):fmt(x[1]);
-window.__allTot=(k,m,rs)=>{if(k=='att'||!m)return[];const out=[],seen=[];
+window.__allTot=(k,m,rs)=>{if(k=='att'||k=='hol'||!m)return[];const out=[],seen=[];
 const add=(lab,v,cnt)=>{if(!cnt&&v!==0&&seen.some(q=>Math.abs(q-v)<.005))return;seen.push(v);out.push([lab,v])};
 m.f.forEach(f=>{if(f[2]=='num')add('إجمالي '+f[1].replace(/^إجمالي\s*/,''),rs.reduce((a,r)=>a+N(r[f[0]]),0))});
 let cols=[];try{cols=Object.keys(m.c({}))}catch(e){}const cv=rs.map(r=>{try{return m.c(r)}catch(e){return{}}});
@@ -5296,5 +5296,61 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||(e.key||'').toLowerCa
  const h=document.getElementById(page==='forms'?'formsHost':'lettersHost'),fr=h&&h.querySelector('iframe');if(!fr)return;
  e.preventDefault();e.stopPropagation();try{fr.contentWindow.focus();fr.contentDocument.dispatchEvent(new KeyboardEvent('keydown',{key:'a',code:'KeyA',ctrlKey:true,bubbles:true,cancelable:true}))}catch(x){}},true);
 }catch(e){console.error(e)}})();
+</script>
+
+<script id="holref">
+/* ===== الإجازات الرسمية: كل المناسبات (معترف بها / غير معترف بها) تتجدد تلقائيًا كل سنة ===== */
+(function(){try{
+const U=(y,m,d)=>new Date(Date.UTC(y,m-1,d)),add=(d,n)=>new Date(d.getTime()+n*864e5);
+const pad=n=>String(n).padStart(2,'0'),fd=d=>pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear();
+const wk=d=>d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',timeZone:'UTC'});
+const hij=(()=>{let f;try{f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})}catch(e){return null}
+ return(y,hm,hd)=>{const r=[];for(let d=U(y,1,1);d.getUTCFullYear()==y;d=add(d,1)){const p={};f.formatToParts(d).forEach(x=>p[x.type]=+x.value);if(p.month==hm&&p.day==hd)r.push(d)}return r}})();
+const easter=y=>{const a=y%4,b=y%7,c=y%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7,m=Math.floor((d+e+114)/31),dd=(d+e+114)%31+1;return add(U(y,m,dd),13)};
+function build(y){
+ const R=[],N=[],E=easter(y);
+ const fx=(L,t,m,d,note)=>L.push({t,a:U(y,m,d),b:null,note:note||''});
+ const hj=(L,t,hm,hd1,hd2,note)=>{if(!hij)return;hij(y,hm,hd1).forEach(a=>{let b=null;if(hd2){const q=hij(y,hm,hd2).find(x=>x>=a);b=q||add(a,hd2-hd1)}L.push({t,a,b,note:note||'تقريبي — يُحدَّد بالرؤية وقرار مجلس الوزراء'})})};
+ fx(R,'رأس السنة الميلادية',1,1,'عطلة للبنوك والقطاع الخاص');
+ fx(R,'عيد الميلاد المجيد',1,7);
+ fx(R,'عيد الشرطة وثورة 25 يناير',1,25,'قد تُرحَّل بقرار');
+ R.push({t:'شم النسيم',a:add(E,1),b:null,note:'الاثنين التالي لعيد القيامة'});
+ fx(R,'عيد تحرير سيناء',4,25);fx(R,'عيد العمال',5,1);
+ fx(R,'ثورة 30 يونيو',6,30,'قد تُرحَّل بقرار');fx(R,'ثورة 23 يوليو',7,23,'قد تُرحَّل بقرار');
+ fx(R,'عيد القوات المسلحة (6 أكتوبر)',10,6,'قد تُرحَّل بقرار');
+ hj(R,'رأس السنة الهجرية',1,1);hj(R,'المولد النبوي الشريف',3,12);
+ hj(R,'عيد الفطر المبارك (3 أيام)',10,1,3);hj(R,'وقفة عرفات وعيد الأضحى المبارك',12,9,12);
+ fx(N,'عيد الحب',2,14);fx(N,'عيد الأم',3,21,'مناسبة اجتماعية وليست إجازة');
+ fx(N,'عيد الغطاس',1,19,'إجازة لبعض الأقباط فقط حسب الاتفاق');
+ N.push({t:'أحد السعف',a:add(E,-7),b:null,note:'مناسبة دينية للأقباط'},{t:'خميس العهد',a:add(E,-3),b:null,note:'مناسبة دينية للأقباط'},{t:'الجمعة العظيمة',a:add(E,-2),b:null,note:'إجازة للأقباط فقط'},{t:'عيد القيامة المجيد',a:E,b:null,note:'يوافق الأحد — للأقباط'});
+ fx(N,'النيروز (رأس السنة القبطية)',9,11,'ليس إجازة رسمية عامة');fx(N,'عيد النصر (بورسعيد)',12,23,'إجازة محلية بالمحافظة فقط');
+ hj(N,'بداية شهر رمضان',9,1);hj(N,'ليلة القدر (27 رمضان)',9,27);hj(N,'يوم عاشوراء',1,10);
+ hj(N,'الإسراء والمعراج',7,27);hj(N,'ليلة النصف من شعبان',8,15);
+ const so=(a,b)=>a.a-b.a;R.sort(so);N.sort(so);return{R,N}}
+const row=(r,i)=>`<tr><td>${i+1}</td><td style="white-space:normal">${r.t}</td><td>${fd(r.a)}${r.b?' ← '+fd(r.b):''}</td><td>${wk(r.a)}</td><td style="white-space:normal">${r.note}</td></tr>`;
+const tbl=(L)=>`<div class="tw"><table><tr><th>م</th><th>المناسبة</th><th>التاريخ</th><th>اليوم</th><th>ملاحظات</th></tr>${L.map(row).join('')}</table></div>`;
+function draw(){
+ const v=document.getElementById('view');if(!v)return;
+ let on=false;try{on=page=='leave'&&tabSel.leave=='hol'}catch(e){}
+ let ex=document.getElementById('holref');
+ if(!on){if(ex)ex.remove();return}
+ let y=String(new Date().getFullYear());try{if(typeof yrV!='undefined'&&yrV)y=String(yrV)}catch(e){}
+ if(ex&&ex.dataset.y===y)return;
+ const {R,N}=build(+y),h=`<h2>كل المناسبات والإجازات سنة ${y}</h2><p class="note" style="margin:4px 0 10px">تتحدّث القائمة تلقائيًا كل سنة (التواريخ الهجرية والقبطية تقريبية، والمعتمد قرار مجلس الوزراء).</p><h3 style="margin:10px 0 6px">✅ إجازات معترف بها (رسمية)</h3><div class="tools noprint"><button class="btn sm" data-hp="R:pr">🖨 طباعة</button><button class="btn sm" data-hp="R:pdf">💾 PDF</button></div>${tbl(R)}<h3 style="margin:16px 0 6px">⚠️ مناسبات غير معترف بها (ليست إجازة رسمية)</h3><div class="tools noprint"><button class="btn sm" data-hp="N:pr">🖨 طباعة</button><button class="btn sm" data-hp="N:pdf">💾 PDF</button></div>${tbl(N)}<div class="tools noprint" style="margin-top:10px"><button class="btn sm" data-hp="A:pr">🖨 طباعة جدول كامل (الاثنين)</button><button class="btn sm" data-hp="A:pdf">💾 PDF جدول كامل</button></div>`;window.__hr={R,N,y};
+ if(!ex){ex=document.createElement('div');ex.id='holref';ex.className='card';v.appendChild(ex)}
+ ex.dataset.y=y;ex.innerHTML=h}
+const ONE=(T,sub,H,rows)=>{const W=210,Hh=297;let hh=Hh,pg;for(;hh<=1100;hh+=15){pg=tpages(T,sub,H,rows,{w:W,h:hh},'');if(pg.length==1)break}
+ if(hh<=Hh)return pg;const k=Hh/hh;return[`<div style="position:relative;width:100%;height:100%;overflow:hidden"><div style="position:absolute;left:0;top:0;width:${W/k}mm;height:${hh}mm;transform:scale(${k});transform-origin:0 0;direction:rtl">${pg[0]}</div></div>`]};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-hp]');if(!b||!window.__hr)return;const [w,m]=b.dataset.hp.split(':'),{R,N,y}=window.__hr,sub='الإجازات الرسمية (مصر)',pp={w:210,h:297},
+ ar=L=>L.map((r,i)=>[i+1,r.t,fd(r.a)+(r.b?' ← '+fd(r.b):''),wk(r.a),r.note]);let pgs;
+ if(w=='R')pgs=ONE('الإجازات المعترف بها (رسمية) — سنة '+y,sub,['م','المناسبة','التاريخ','اليوم','ملاحظات'],ar(R));
+ else if(w=='N')pgs=ONE('المناسبات غير المعترف بها — سنة '+y,sub,['م','المناسبة','التاريخ','اليوم','ملاحظات'],ar(N));
+ else{const A=R.map(r=>({r,k:'معترف بها'})).concat(N.map(r=>({r,k:'غير معترف بها'}))).sort((a,b)=>a.r.a-b.r.a);
+  pgs=ONE('جدول كامل: الإجازات المعترف بها وغير المعترف بها — سنة '+y,sub,['م','المناسبة','التاريخ','اليوم','النوع','ملاحظات'],A.map((x,i)=>[i+1,x.r.t,fd(x.r.a)+(x.r.b?' ← '+fd(x.r.b):''),wk(x.r.a),x.k,x.r.note]))}
+ out(pgs,pp,'holidays-'+w+'-'+y+'.pdf',m)});
+let t;const q=()=>{clearTimeout(t);t=setTimeout(draw,80)};
+const v=document.getElementById('view');if(v)new MutationObserver(q).observe(v,{childList:true,subtree:true});
+document.addEventListener('change',q,true);q();
+}catch(e){console.error('holref',e)}})();
 </script>
 </body></html>
