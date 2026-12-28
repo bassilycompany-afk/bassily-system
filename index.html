@@ -1189,7 +1189,7 @@ const ti=hhmm(a.time_in),to=hhmm(a.time_out);if(!ti&&!to)return{ok:true,done:fal
 if(ti)await gSet($('#qti'),ti);if(to){await gSet($('#qto'),to);if(okd(a.out_date)&&a.out_date)await gSet($('#qdo'),a.out_date)}
 await gClick(document.querySelector('[data-a=qsave]'));await sleep(700);return{ok:true,done:true,message:'تم الضغط على حفظ'+(dlgOpen()?' وظهرت نافذة قرار (تنبيه تأخير/إجازة/جزاء) تحتاج اختيار المستخدم':'')+'. '+nt}},
 async add_permission(a){const f=cgFind(a.employee);if(f.err)return{ok:false,error:f.err};await cgGoto('perm');await gClick(document.querySelector('#view [data-a=new]'));await gSelV($('#g_emp'),f.e.id);await gSet($('#g_date'),okd(a.date));await gSet($('#g_from'),hhmm(a.from));await gSet($('#g_to'),hhmm(a.to));if(a.reason)await gSet($('#g_why'),a.reason);const d=await cgSave();return{ok:true,message:'تم حفظ الإذن'+(d?' (ظهرت نافذة)':'')}},
-async add_leave(a){const f=cgFind(a.employee);if(f.err)return{ok:false,error:f.err};await cgGoto('leave');await gClick(document.querySelector('#view [data-a=new]'));await gSelV($('#g_emp'),f.e.id);await gSelT($('#g_type'),a.type||'عارضة');{const _n=[a.reason,a.note].filter(Boolean).join(' — ');if(_n)await gSet($('#g_det'),_n)}await gSet($('#g_from'),okd(a.from));await gSet($('#g_ret'),okd(a.ret||addD(a.to||a.from,1)));await cgSave();return{ok:true,message:'تم حفظ الإجازة'}},
+async add_leave(a){const f=cgFind(a.employee);if(f.err)return{ok:false,error:f.err};await cgGoto('leave');await gClick(document.querySelector('#view [data-a=new]'));await gSelV($('#g_emp'),f.e.id);await gSelT($('#g_type'),a.type||'عارضة');{const _n=[a.reason,a.note].filter(Boolean).join(' - ');if(_n)await gSet($('#g_det'),_n)}await gSet($('#g_from'),okd(a.from));await gSet($('#g_ret'),okd(a.ret||addD(a.to||a.from,1)));await cgSave();return{ok:true,message:'تم حفظ الإجازة'}},
 
 async add_penalty(a){const f=cgFind(a.employee);if(f.err)return{ok:false,error:f.err};await cgGoto('pen');await gClick(document.querySelector('#view [data-a=new]'));await gSelV($('#g_emp'),f.e.id);if(a.date)await gSet($('#g_date'),okd(a.date));
 if(!await gSelT($('#g_rsn'),a.reason||'أخرى')){await gSelT($('#g_rsn'),'أخرى');await gSet($('#g_rsd'),a.reason)}
@@ -5356,7 +5356,7 @@ document.addEventListener('change',q,true);q();
 </script>
 <script>
 /* ===== سبب الإجازة كتابة حرة: نقل الأسباب القديمة المختارة إلى خانة السبب ===== */
-(function(){const run=()=>{try{const A=JSON.parse(localStorage.getItem('bs_d_leave')||'[]');let c=0;A.forEach(r=>{if(r&&r.rsn){r.det=[r.rsn,r.det].filter(Boolean).join(' — ');r.why=r.det;delete r.rsn;c=1}});if(c)localStorage.setItem('bs_d_leave',JSON.stringify(A))}catch(e){}};run();addEventListener('bs-data',()=>setTimeout(run,0))})();
+(function(){const run=()=>{try{const A=JSON.parse(localStorage.getItem('bs_d_leave')||'[]');let c=0;A.forEach(r=>{if(r&&r.rsn){r.det=[r.rsn,r.det].filter(Boolean).join(' - ');r.why=r.det;delete r.rsn;c=1}});if(c)localStorage.setItem('bs_d_leave',JSON.stringify(A))}catch(e){}};run();addEventListener('bs-data',()=>setTimeout(run,0))})();
 </script>
 <script>
 /* ===== إيصال الإجازة: مسلسل ثابت لكل الموظفين + رصيد ثابت على كل إيصال ===== */
@@ -5384,5 +5384,54 @@ const _r=rcpt;rcpt=function(k,id,mode){if(k=='leave')fix();return _r.apply(this,
 let t=0;const later=()=>{clearTimeout(t);t=setTimeout(fix,60)};
 addEventListener('bs-data',later);setTimeout(fix,2500);
 }catch(e){console.error('rcpt',e)}})();
+</script>
+<script>
+/* ===== اختيارات السبب (إجازة / إذن) + التقرير الشهري للإجازات ===== */
+(function(){try{
+const OTHER='أخرى';
+const OPT={'اعتيادي':['مناسبة عائلية','سفر','ظرف شخصي'],'عارضة':['مرضي','إجازة مرضية معتمدة من التأمينات','عملية','إصابة'],perm:['تعب','مشوار شخصي','مناسبة عائلية']};
+const curTab=()=>{try{return page=='leave'?tabSel.leave:null}catch(e){return null}};
+const field=()=>curTab()=='leave'?$('#g_det'):curTab()=='perm'?$('#g_why'):null;
+const list=()=>curTab()=='perm'?OPT.perm:(OPT[($('#g_type')||{}).value]||null);
+function paint(sel,cur){const a=list();sel.style.display=a?'block':'none';sel.innerHTML=a?'<option value="">— اختر السبب —</option>'+a.concat(OTHER).map(x=>`<option${x===cur?' selected':''}>${x}</option>`).join(''):''}
+function inject(){const inp=field();if(!inp||inp.dataset.rsx)return;if(curTab()=='perm'&&!$('#g_from'))return;inp.dataset.rsx=1;
+ const sel=document.createElement('select');sel.id='g_rsx';const sm='width:200px;max-width:100%;height:32px;min-height:0;padding:2px 8px;font-size:13px;';sel.style.cssText=sm+'display:block;margin-bottom:6px';inp.style.cssText+=';'+sm;inp.parentElement.insertBefore(sel,inp);
+ /* تعديل سجل قديم: فصل الاختيار عن السبب المكتوب */
+ let v=inp.value.trim(),cur='';
+ if(v){const hit=(list()||[]).find(c=>v===c||v.startsWith(c+' - ')||v.startsWith(c+' — '));if(hit){cur=hit;v=v.slice(hit.length+3)}else cur=OTHER;inp.value=v}
+ paint(sel,cur);inp.placeholder='اكتب السبب';
+ sel.onchange=()=>{if(sel.value)inp.focus()};
+ const ty=$('#g_type');if(ty&&curTab()=='leave')ty.addEventListener('change',()=>paint(sel,sel.value))}
+new MutationObserver(()=>{try{inject()}catch(e){console.error(e)}}).observe(document.getElementById('view'),{childList:true,subtree:true});
+/* قبل الحفظ: الاختيار - السبب (وكلمة أخرى لا تظهر) */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#view [data-a=save]');if(!b)return;const sel=$('#g_rsx'),inp=field();if(!sel||!inp||sel.style.display=='none')return;
+ const c=sel.value,t=inp.value.trim();if(c===OTHER&&!t){e.stopPropagation();e.preventDefault();inp.focus();return toast('اكتب السبب',1)}
+ if(!c||c===OTHER)return;inp.value=t&&t!==c?c+' - '+t:c;
+ setTimeout(()=>{if(inp.isConnected)inp.value=t},0)},true);
+
+/* التقرير الشهري للإجازات */
+const _m=mrep;mrep=function(k,mode){if(k!='leave')return _m.apply(this,arguments);
+ const ym=$('#mm').value;if(!ym)return toast('اختر الشهر',1);mmv=ym;const pt=ym.split('-'),e0=ym+'-01',e1=ym+'-'+String(new Date(+pt[0],+pt[1],0).getDate()).padStart(2,'0'),one=$('#me').value;
+ const rs=D(k).filter(r=>(!one||r.emp==one)&&r.from&&r.to&&r.from<=e1&&r.to>=e0).sort((a,b)=>empCmp(a.emp,b.emp)||String(a.emp).localeCompare(String(b.emp))||String(a.from).localeCompare(b.from));
+ if(!rs.length)return toast('لا توجد سجلات في هذا الشهر',1);
+ const dm=r=>N(wd(r.from<e0?e0:r.from,r.to>e1?e1:r.to,r.xd)),who=id=>emps().find(x=>x.id==id)||L('emp',[]).find(x=>x.id==id)||{};
+ const mn=new Date(ym+'-01T12:00:00').toLocaleDateString('ar-EG-u-nu-latn',{month:'long',year:'numeric'}),o={w:297,h:210},ids=[...new Set(rs.map(r=>String(r.emp)))];
+ let H,rows=[],title,sub,foot,name='';
+ if(one){const e=who(one);name=e.name||'';title='تقرير إجازات: '+name+' — '+mn;
+  sub='<b style="font-size:18px;color:#0b2a6b">'+esc(name)+'</b>'+(insTxt(e)?'<br>الرقم التأميني: '+esc(insTxt(e)):'')+'<br>الوظيفة: '+esc(e.job||'');
+  H=['م','من تاريخ','إلى تاريخ','نوع الإجازة','السبب','عدد الأيام'];rows=rs.map((r,i)=>[i+1,r.from,r.to,r.type,r.why||'',dm(r)]);
+  foot='<b>إجمالي أيام الإجازة خلال الشهر:</b> '+rs.reduce((a,r)=>a+dm(r),0)+' يوم'}
+ else{title='تقرير الإجازات — '+mn;sub='جميع الموظفين';
+  H=['م','الموظف','الوظيفة','الرقم التأميني','النوع','السبب','من','إلى','عدد الأيام'];
+  ids.forEach((id,n)=>{const e=who(id),a=rs.filter(r=>String(r.emp)===id);
+   a.forEach(r=>rows.push([n+1,e.name||'',e.job||'',insTxt(e),r.type,r.why||'',r.from,r.to,dm(r)]));
+   const t=['','إجمالي أيام '+(e.name||''),'','','','','','',a.reduce((s,r)=>s+dm(r),0)+' يوم'];t.tot=1;rows.push(t)});
+  foot='<b>عدد الموظفين الحاصلين على إجازة خلال هذا الشهر:</b> '+ids.length}
+ /* بدون أي كلام آخر أسفل الجدول */
+ const pages=tpages(title,sub,H,rows,o,foot).map(h=>h.replace(/<div style='margin-top:auto;display:flex;justify-content:space-between[^>]*>[\s\S]*?<\/div>(?=\s*<\/div>\s*$)/,''));
+ /* تمييز سطر إجمالي كل موظف */
+ const P=pages.map(h=>h.replace(/<tr style='[^']*'>(?:(?!<\/tr>)[\s\S])*<\/tr>/g,tr=>tr.includes('إجمالي أيام ')?tr.replace(/^<tr style='[^']*'>/,"<tr style='background:#e3f6ec;font-weight:700'>"):tr));
+ return out(P,o,'leaves-'+ym+(name?'-'+name:'')+'.pdf',mode)};
+}catch(e){console.error('lv',e)}})();
 </script>
 </body></html>
