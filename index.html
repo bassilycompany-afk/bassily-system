@@ -5439,26 +5439,51 @@ const _m=mrep;mrep=function(k,mode){if(k!='leave')return _m.apply(this,arguments
 const K='11c35e6cf5213eca3d4b655b',ls=localStorage;
 const box=document.createElement('div');
 box.style.cssText='position:fixed;left:12px;bottom:12px;z-index:99999;background:#0b1f4d;color:#fff;border-radius:12px;padding:8px;font:bold 13px Tahoma;max-width:270px;direction:rtl';
-box.innerHTML='<button id="zkb" style="background:#c9a227;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer">البصمة</button><div id="zkp" hidden><div style="margin:6px 0">IP جهاز البصمة</div><input id="zkip" dir="ltr" placeholder="192.168.1.201" style="width:100%;color:#000"><button id="zks" style="margin-top:6px;background:#12a35a;color:#fff;border:0;border-radius:8px;padding:6px 12px;font:inherit">ربط</button><div id="zkm" style="margin-top:6px;white-space:pre-line">غير مربوط</div></div>';
+box.innerHTML='<button id="zkb" style="background:#c9a227;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer">البصمة</button><div id="zkp" hidden><div style="margin:6px 0">IP جهاز البصمة</div><input id="zkip" dir="ltr" placeholder="192.168.1.23" style="width:100%;color:#000"><button id="zks" style="margin-top:6px;background:#12a35a;color:#fff;border:0;border-radius:8px;padding:6px 12px;font:inherit">ربط</button><div id="zkm" style="margin-top:6px;white-space:pre-line">غير مربوط</div></div>';
 document.body.appendChild(box);
 const $z=i=>document.getElementById(i),msg=t=>$z('zkm').textContent=t;
 $z('zkb').onclick=()=>$z('zkp').hidden=!$z('zkp').hidden;
-if(!ls.getItem('zk_ip'))ls.setItem('zk_ip','192.168.1.201');
+if(!ls.getItem('zk_ip')||ls.getItem('zk_ip')==='192.168.1.201')ls.setItem('zk_ip','192.168.1.23');
 if(!ls.getItem('zk_from'))ls.setItem('zk_from',new Date().toLocaleDateString('en-CA'));
 $z('zkip').value=ls.getItem('zk_ip');
-$z('zks').onclick=()=>{ls.setItem('zk_ip',$z('zkip').value.trim());if(!ls.getItem('zk_from'))ls.setItem('zk_from',today());msg('جاري الاتصال...');tick()};
+$z('zks').onclick=()=>{ls.setItem('zk_on','1');ls.setItem('zk_ip',$z('zkip').value.trim());if(!ls.getItem('zk_from'))ls.setItem('zk_from',today());msg('جاري الاتصال...');tick()};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const AR={ب:'b',ت:'t',ث:'th',ج:'g',ح:'h',خ:'x',د:'d',ذ:'z',ر:'r',ز:'z',س:'s',ش:'c',ص:'s',ض:'d',ط:'t',ظ:'z',غ:'j',ف:'f',ق:'k',ك:'k',ل:'l',م:'m',ن:'n',ه:'h'};
+function sk(word){
+  let w=String(word).toLowerCase();
+  if(/[a-z]/.test(w))w=w.replace(/kh/g,'x').replace(/sh|ch/g,'C').replace(/gh/g,'J').replace(/ph/g,'f').replace(/ck|q|c/g,'k').replace(/j/g,'g').replace(/p/g,'b').replace(/v/g,'f').replace(/[aeiouyw]/g,'').replace(/[^a-zCJ]/g,'').toLowerCase();
+  else w=w.split('').map(c=>AR[c]||'').join('');
+  return w.replace(/(.)\1+/g,'$1').replace(/h$/,'');
+}
+const words=s=>String(s||'').trim().split(/[\s._-]+/).filter(Boolean);
+function byDeviceName(name,E){
+  const d=words(name);if(d.length<2)return null;
+  const hit=E.filter(e=>{const a=words(e.name);return d.length<=a.length&&d.every((w,i)=>sk(w)===sk(a[i]))});
+  return hit.length===1?hit[0]:null;
+}
+function chooser(list,E){
+  let box2=$z('zku');if(!box2){box2=document.createElement('div');box2.id='zku';box2.style.cssText='max-height:220px;overflow:auto';$z('zkp').appendChild(box2)}
+  const sig=JSON.stringify(list);if(box2.dataset.sig===sig)return;box2.dataset.sig=sig;box2.textContent='';
+  list.forEach(u=>{
+    const d=document.createElement('div');d.textContent=u.name+' (رقم '+u.id+')';
+    const s=document.createElement('select');s.style.cssText='width:100%;color:#000';
+    s.add(new Option('اختار الموظف...',''));E.forEach(e=>s.add(new Option(e.name,e.id)));
+    s.onchange=()=>{const m=JSON.parse(ls.getItem('zk_map')||'{}');m[u.id]=s.value;ls.setItem('zk_map',JSON.stringify(m));tick()};
+    d.appendChild(s);box2.appendChild(d);
+  });
+}
 function apply(j){
-  const nz=s=>String(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase(),E=emps(),names={},seen=new Set(JSON.parse(ls.getItem('zk_seen')||'[]')),from=ls.getItem('zk_from'),unknown=new Set(),news=[];
+  const map=JSON.parse(ls.getItem('zk_map')||'{}'),pending=new Map();
+  const nz=s=>String(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase(),E=emps(),names={},seen=new Set(JSON.parse(ls.getItem('zk_seen2')||'[]')),from=ls.getItem('zk_from'),news=[];
   j.users.forEach(u=>names[u.id]=u.name);
   const A=D('att');
   j.logs.filter(l=>l.d>=from).sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t)).forEach(l=>{
     const key=l.id+'|'+l.d+'|'+l.t;if(seen.has(key))return;
     const n=names[l.id]?nz(names[l.id]):'';
     const byName=n?E.filter(e=>nz(e.name)===n):[];
-    const e=byName.length===1?byName[0]:E.find(x=>Number(x.code||x.id)===Number(l.id));
-    if(!e){unknown.add((names[l.id]||'بدون اسم')+' (رقم '+l.id+')');return}
+    const e=E.find(x=>String(x.id)===String(map[l.id]))||(byName.length===1?byName[0]:names[l.id]?byDeviceName(names[l.id],E):E.find(x=>Number(x.code||x.id)===Number(l.id)));
+    if(!e){pending.set(l.id,{id:l.id,name:names[l.id]||'بدون اسم'});return}
     seen.add(key);
     const r=A.find(x=>String(x.emp)===String(e.id)&&x.wd===l.d);
     if(!r){A.push({id:Math.max(0,...A.map(x=>+x.id||0))+1,emp:String(e.id),wd:l.d,in:l.t,out:'',ded:'لم يُقرر',note:'',car:'',created:nowS(),entered:nowS(),zk:1});news.push('حضور '+e.name+' '+l.t)}
@@ -5470,14 +5495,15 @@ function apply(j){
     toast('بصمة: '+news.slice(-3).join(' ، '));
     if(page==='att'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))mod('att');
   }
-  ls.setItem('zk_seen',JSON.stringify([...seen].slice(-5000)));
-  msg('متصل ✔ آخر قراءة '+new Date().toLocaleTimeString('ar-EG')+(unknown.size?'\nمش موجودين في السيستم:\n'+[...unknown].slice(0,8).join('\n'):''));
+  ls.setItem('zk_seen2',JSON.stringify([...seen].slice(-5000)));
+  chooser([...pending.values()],E);
+  msg('متصل ✔ آخر قراءة '+new Date().toLocaleTimeString('ar-EG')+(pending.size?'\nمحتاجين تختار أسماءهم:':''));
 }
 let running=false;
 async function tick(){
-  const ip=ls.getItem('zk_ip');if(!ip||running)return;running=true;
+  const ip=ls.getItem('zk_ip');if(ls.getItem('zk_on')!=='1'){msg('البصمة بتتقرا من كمبيوتر المكتب. لو ده هو، دوس ربط.');return}if(!ip||running)return;running=true;
   try{const r=await fetch('http://127.0.0.1:8765/?k='+K+'&ip='+encodeURIComponent(ip)),j=await r.json();if(j.error)msg(j.error);else apply(j)}
-  catch(e){msg('شغّل start.bat الأول')}
+  catch(e){msg('وصلة البصمة مش شغالة على الكمبيوتر ده')}
   running=false;
 }
 setInterval(tick,10000);tick();
